@@ -1,0 +1,143 @@
+/* Shoes4You - simple stylesheet */
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #f5f5f5;
+    color: #222;
+}
+
+a { color: #c0392b; }
+
+.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 24px;
+    background: #222;
+}
+.topbar .logo { color: #fff; font-size: 24px; font-weight: bold; text-decoration: none; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.topbar nav a { color: #eee; text-decoration: none; }
+.topbar nav a:hover { color: #fff; text-decoration: underline; }
+.topbar .hello { color: #aaa; }
+
+.container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+.footer { text-align: center; color: #888; padding: 30px 10px; font-size: 13px; }
+
+h1 { margin-top: 0; }
+.muted { color: #777; }
+.small { font-size: 13px; }
+.nowrap { white-space: nowrap; }
+
+.flash  { background: #e8f6ec; border: 1px solid #9fd5ae; padding: 10px 14px; margin-bottom: 16px; border-radius: 4px; }
+.error  { background: #fdecea; border: 1px solid #f5a8a0; padding: 10px 14px; margin-bottom: 10px; border-radius: 4px; }
+
+/* Buttons and forms */
+button, .button {
+    display: inline-block;
+    background: #c0392b;
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 4px;
+    font-size: 14px;
+    cursor: pointer;
+    text-decoration: none;
+}
+button:hover, .button:hover { background: #a93226; }
+button.secondary { background: #777; }
+button.danger { background: #555; }
+button.small, .button.small { padding: 4px 10px; font-size: 13px; }
+
+input, textarea {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 14px;
+    font-family: inherit;
+}
+input[type="number"] { width: 70px; }
+
+.box {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 20px;
+    margin-bottom: 16px;
+}
+form.box { max-width: 520px; }
+form.box label, .gateway label { display: block; margin-bottom: 12px; }
+form.box input:not([type="number"]), form.box textarea,
+.gateway input { display: block; width: 100%; margin-top: 4px; }
+form.box input[type="number"] { display: block; margin-top: 4px; width: 120px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row label { flex: 1; }
+form.inline { display: inline; }
+
+.search { display: flex; gap: 8px; margin-bottom: 20px; align-items: center; }
+.search input { flex: 1; max-width: 400px; }
+
+/* Product grid */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 18px;
+}
+.card {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 14px;
+}
+.card img, .card .noimg {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    border-radius: 4px;
+    background: #eee;
+}
+.card .noimg { display: flex; align-items: center; justify-content: center; color: #999; }
+.card h3 { margin: 10px 0 4px; }
+.card p { margin: 6px 0; }
+.price { font-size: 20px; font-weight: bold; }
+.out { color: #c0392b; font-weight: bold; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; background: #fff; margin-bottom: 16px; }
+th, td { padding: 10px; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
+th { background: #333; color: #fff; }
+tr.total td { font-weight: bold; font-size: 16px; }
+.actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+
+/* Order status labels */
+.status { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; text-transform: uppercase; }
+.status.paid, .status.approved { background: #d4efdc; color: #1e7b3a; }
+.status.pending { background: #fff3cd; color: #8a6d00; }
+.status.declined { background: #fdecea; color: #a93226; }
+
+/* Dummy payment gateway gets its own look so it feels like a separate site */
+.gateway {
+    max-width: 460px;
+    margin: 20px auto;
+    background: #fff;
+    border: 2px solid #2c6fbb;
+    border-radius: 8px;
+    padding: 24px;
+}
+.gateway h1 { color: #2c6fbb; font-size: 22px; }
+.gateway button { background: #2c6fbb; width: 100%; padding: 12px; font-size: 16px; }
+
+/* Admin */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.stats .big { display: block; font-size: 28px; font-weight: bold; }
+.adminlinks { list-style: none; padding: 0; }
+.adminlinks li { margin-bottom: 12px; }
+
+@media (max-width: 700px) {
+    table { font-size: 13px; }
+    th, td { padding: 6px; }
+}
