@@ -48,9 +48,21 @@ function is_logged_in()
     return isset($_SESSION['user']);
 }
 
+// SS-04: the role is read from the database on every request, not trusted from
+// the session. If an admin is demoted (or the account is deleted) in the users
+// table, they lose admin access on their very next request, without logging out.
 function is_admin()
 {
-    return is_logged_in() && $_SESSION['user']['role'] === 'admin';
+    global $pdo;
+    if (!is_logged_in()) {
+        return false;
+    }
+    $stmt = $pdo->prepare('SELECT role FROM users WHERE id = ?');
+    $stmt->execute([$_SESSION['user']['id']]);
+    $role = $stmt->fetchColumn();   // false if the account no longer exists
+
+    $_SESSION['user']['role'] = $role ?: 'customer';   // keep the session copy in step
+    return $role === 'admin';
 }
 
 // Send users who are not logged in to the login page
@@ -63,12 +75,27 @@ function require_login()
     }
 }
 
-// Only admins may continue; everyone else gets sent home
+// SS-04: Only admins may continue. Call this at the very top of every admin
+// script, BEFORE any GET or POST action is handled, so it protects both
+// viewing admin pages and performing admin actions (add/edit/delete).
+//   - Guests (not logged in) are sent to the login page.
+//   - Logged-in users without the admin role get HTTP 403 Forbidden and
+//     the script stops (exit), so nothing below it ever runs.
 function require_admin()
 {
+    if (!is_logged_in()) {
+        flash('Please log in first.');
+        header('Location: ' . url('login.php'));
+        exit;
+    }
     if (!is_admin()) {
-        flash('Admins only.');
-        header('Location: ' . url('index.php'));
+        http_response_code(403);
+        $pageTitle = 'Access denied';
+        require __DIR__ . '/includes/header.php';
+        echo '<h1>403 - Access denied</h1>';
+        echo '<p>You do not have permission to view this page or perform this action.</p>';
+        echo '<p><a href="' . e(url('index.php')) . '">Back to the shop</a></p>';
+        require __DIR__ . '/includes/footer.php';
         exit;
     }
 }
