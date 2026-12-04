@@ -3,6 +3,9 @@
 $pageTitle = $pageTitle ?? 'Shoes4You';
 $msg = flash();
 ?>
+<?php if (is_logged_in()): ?>
+<meta http-equiv="refresh" content="<?= SESSION_IDLE_TIMEOUT + 5 ?>;url=<?= e(url('login.php')) ?>">
+<?php endif; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

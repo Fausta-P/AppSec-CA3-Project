@@ -7,8 +7,8 @@
 require 'config.php';
 
 define('MAX_ATTEMPTS', 3);        // failed attempts allowed
-define('LOCKOUT_SECONDS', 60);   // how long the lockout lasts (5 minutes)
-define('ATTEMPT_WINDOW', 900);    // failures older than this (15 min) are forgotten
+define('LOCKOUT_SECONDS', 60);   // how long the lockout lasts
+define('ATTEMPT_WINDOW', 900);    // failures older than this are forgotten
 
 $error = '';
 $email = '';
@@ -58,13 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Success: clear the failure count
             $pdo->prepare('DELETE FROM login_attempts WHERE email = ? AND ip = ?')->execute([$key, $ip]);
 
-            session_regenerate_id(true); // stops session fixation
-            $_SESSION['user'] = [
-                'id'    => (int)$user['id'],
-                'name'  => $user['name'],
-                'email' => $user['email'],
-                'role'  => $user['role'],
-            ];
+            login_user($user);   // new session ID + starts the timeout timers
             flash('Logged in. Welcome back, ' . $user['name'] . '!');
             header('Location: ' . ($user['role'] === 'admin' ? 'admin/index.php' : 'index.php'));
             exit;

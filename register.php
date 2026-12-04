@@ -38,13 +38,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $pdo->prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)');
         $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), 'customer']);
 
-        session_regenerate_id(true);
-        $_SESSION['user'] = [
+        login_user([
             'id'    => (int)$pdo->lastInsertId(),
             'name'  => $name,
             'email' => $email,
             'role'  => 'customer',
-        ];
+        ]);
         flash('Welcome to Shoes4You, ' . $name . '!');
         header('Location: index.php');
         exit;

@@ -8,6 +8,27 @@ define('DB_NAME', 'shoes4you');
 define('DB_USER', 'root');
 define('DB_PASS', '');
 
+// ---- Session security settings ----
+define('SESSION_IDLE_TIMEOUT',     900);   // log out after 15 minutes of inactivity
+define('SESSION_ABSOLUTE_TIMEOUT', 7200);  // log out 2 hours after login, however active
+define('SESSION_REGEN_INTERVAL',   600);   // issue a fresh session ID every 10 minutes
+
+ini_set('session.use_strict_mode', '1');   // reject session IDs the server did not create
+ini_set('session.use_only_cookies', '1');  // never accept a session ID from the URL
+ini_set('session.use_trans_sid', '0');
+ini_set('session.gc_maxlifetime', (string)SESSION_ABSOLUTE_TIMEOUT);
+
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
+
+session_name('SHOES4YOU_SID');             // own cookie name, avoids clashing with other apps on localhost
+session_set_cookie_params([
+    'lifetime' => 0,                       // cookie dies when the browser closes
+    'path'     => '/',
+    'secure'   => $isHttps,                // HTTPS only when the site is served over HTTPS
+    'httponly' => true,                    // JavaScript cannot read the cookie
+    'samesite' => 'Lax',                   // not sent on cross-site POSTs
+]);
 session_start();
 
 // One shared PDO connection
@@ -63,6 +84,73 @@ function is_admin()
 
     $_SESSION['user']['role'] = $role ?: 'customer';   // keep the session copy in step
     return $role === 'admin';
+}
+
+// Completely end the current session (data, server file and browser cookie),
+// then start a clean one so a flash message can be shown on the next page.
+function end_session($message = null)
+{
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $p = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires'  => time() - 42000,
+            'path'     => $p['path'],
+            'domain'   => $p['domain'],
+            'secure'   => $p['secure'],
+            'httponly' => $p['httponly'],
+            'samesite' => $p['samesite'],
+        ]);
+    }
+    session_destroy();
+    session_start();
+    session_regenerate_id(true);
+    if ($message !== null) {
+        flash($message);
+    }
+}
+
+// Log a user in. Call this from login.php and register.php.
+// A new session ID is issued (stops session fixation) and the timers start.
+function login_user(array $user)
+{
+    session_regenerate_id(true);
+    $_SESSION['user'] = [
+        'id'    => (int)$user['id'],
+        'name'  => $user['name'],
+        'email' => $user['email'],
+        'role'  => $user['role'],
+    ];
+    $_SESSION['login_time'] = $_SESSION['last_activity'] = $_SESSION['regenerated_at'] = time();
+}
+
+// Runs on every request. Logs out idle or too-old sessions and rotates the session ID.
+function enforce_session_timeouts()
+{
+    if (!isset($_SESSION['user'])) {
+        return;
+    }
+    $now = time();
+
+    if (!isset($_SESSION['login_time'], $_SESSION['last_activity'])) {
+        end_session('Please log in again.');       // session without timers: not trusted
+        return;
+    }
+    if ($now - $_SESSION['last_activity'] > SESSION_IDLE_TIMEOUT) {
+        end_session('You were logged out after ' . (SESSION_IDLE_TIMEOUT / 60) . ' minutes of inactivity.');
+        return;
+    }
+    if ($now - $_SESSION['login_time'] > SESSION_ABSOLUTE_TIMEOUT) {
+        end_session('Your session has expired. Please log in again.');
+        return;
+    }
+
+    $_SESSION['last_activity'] = $now;
+
+    if ($now - ($_SESSION['regenerated_at'] ?? 0) > SESSION_REGEN_INTERVAL) {
+        session_regenerate_id(true);
+        $_SESSION['regenerated_at'] = $now;
+    }
 }
 
 // Send users who are not logged in to the login page
@@ -152,3 +240,6 @@ function cart_items($pdo)
     }
     return [$items, $total];
 }
+
+// Check the session timeouts on every page load (config.php is included first by every page)
+enforce_session_timeouts();
