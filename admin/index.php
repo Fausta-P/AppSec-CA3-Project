@@ -25,6 +25,7 @@ require '../includes/header.php';
     <li><a class="button" href="products.php">Manage products</a> add, edit and remove shoes</li>
     <li><a class="button" href="users.php">View users</a> customer and admin accounts</li>
     <li><a class="button" href="orders.php">Transaction history</a> all orders and payments</li>
+    <li><a class="button" href="security_log.php">Security log</a> logins, failures and lockouts</li>
 </ul>
 
 <?php require '../includes/footer.php'; ?>

@@ -12,6 +12,11 @@ define('DB_NAME', 'shoes4you');
 define('DB_USER', 'root');
 define('DB_PASS', '');
 
+// ---- Security log file (second, independent copy of the security_log table) ----
+// Kept OUTSIDE the web root: two folders above this one (e.g. C:\xampp\shoes4you_logs\).
+// Change the path if your folder layout is different. The folder is created automatically.
+define('SECURITY_LOG_FILE', dirname(__DIR__, 2) . '/shoes4you_logs/security.log');
+
 // ---- Session security settings ----
 define('SESSION_IDLE_TIMEOUT',     900);   // log out after 15 minutes of inactivity
 define('SESSION_ABSOLUTE_TIMEOUT', 7200);  // log out 2 hours after login, however active
@@ -125,6 +130,48 @@ function is_admin()
     return $role === 'admin';
 }
 
+// Record a security event. Written to TWO places so one copy survives if the other is lost:
+//   1. the security_log table (append-only: triggers block UPDATE and DELETE)
+//   2. an append-only file outside the web root (one JSON object per line)
+// Event types used: login_success, login_failure, login_locked, logout, session_timeout.
+// NEVER pass a password to this function.
+function security_log($event, $email = null, $userId = null, $details = null)
+{
+    global $pdo;
+
+    $ip      = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);   // REMOTE_ADDR only: X-Forwarded-For can be faked
+    $agent   = mb_substr(mb_scrub((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'UTF-8'), 0, 255, 'UTF-8');
+    $email   = $email === null   ? null : mb_substr(mb_strtolower(mb_scrub((string)$email, 'UTF-8'), 'UTF-8'), 0, 150, 'UTF-8');
+    $details = $details === null ? null : mb_substr(mb_scrub((string)$details, 'UTF-8'), 0, 255, 'UTF-8');
+
+    // Copy 1: database. A logging failure must never break the page, so errors go to the PHP error log.
+    try {
+        $pdo->prepare(
+            'INSERT INTO security_log (event_type, user_id, email, ip, user_agent, details) VALUES (?, ?, ?, ?, ?, ?)'
+        )->execute([$event, $userId, $email, $ip, $agent, $details]);
+    } catch (Throwable $e) {
+        error_log('security_log: database write failed: ' . $e->getMessage());
+    }
+
+    // Copy 2: file. json_encode escapes newlines, so input cannot forge extra log lines.
+    $dir = dirname(SECURITY_LOG_FILE);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0750, true);
+    }
+    $line = json_encode([
+        'time'    => date('c'),
+        'event'   => $event,
+        'user_id' => $userId,
+        'email'   => $email,
+        'ip'      => $ip,
+        'agent'   => $agent,
+        'details' => $details,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . PHP_EOL;
+    if (@file_put_contents(SECURITY_LOG_FILE, $line, FILE_APPEND | LOCK_EX) === false) {
+        error_log('security_log: could not write to ' . SECURITY_LOG_FILE);
+    }
+}
+
 // Completely end the current session (data, server file and browser cookie),
 // then start a clean one so a flash message can be shown on the next page.
 function end_session($message = null)
@@ -176,10 +223,12 @@ function enforce_session_timeouts()
         return;
     }
     if ($now - $_SESSION['last_activity'] > SESSION_IDLE_TIMEOUT) {
+        security_log('session_timeout', $_SESSION['user']['email'], (int)$_SESSION['user']['id'], 'idle timeout');
         end_session('You were logged out after ' . (SESSION_IDLE_TIMEOUT / 60) . ' minutes of inactivity.');
         return;
     }
     if ($now - $_SESSION['login_time'] > SESSION_ABSOLUTE_TIMEOUT) {
+        security_log('session_timeout', $_SESSION['user']['email'], (int)$_SESSION['user']['id'], 'absolute timeout');
         end_session('Your session has expired. Please log in again.');
         return;
     }

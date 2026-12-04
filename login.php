@@ -28,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($password === '' || too_long($email, 150) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error  = 'Wrong email or password.';
         $formOk = false;
+        security_log('login_failure', $email, null, 'invalid input');
     }
 }
 
@@ -52,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formOk) {
         $remaining = (int)$info['last_try'] + LOCKOUT_SECONDS - (int)$info['now_ts'];
         if ($remaining > 0) {
             $locked = true;
+            security_log('login_locked', $email, null, 'attempt while locked out');
             $error  = sprintf(
                 'Too many failed attempts. Please try again in %d:%02d.',
                 intdiv($remaining, 60),
@@ -74,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formOk) {
             $pdo->prepare('DELETE FROM login_attempts WHERE email = ? AND ip = ?')->execute([$key, $ip]);
 
             login_user($user);   // new session ID + starts the timeout timers
+            security_log('login_success', $user['email'], (int)$user['id']);
             flash('Logged in. Welcome back, ' . $user['name'] . '!');
             header('Location: ' . ($user['role'] === 'admin' ? 'admin/index.php' : 'index.php'));
             exit;
@@ -83,6 +86,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formOk) {
         // doesn't reveal which emails have accounts)
         $pdo->prepare('INSERT INTO login_attempts (email, ip) VALUES (?, ?)')->execute([$key, $ip]);
         $left = MAX_ATTEMPTS - ($attempts + 1);
+
+        // Security log (the real reason is kept here only; the user always sees the same generic message)
+        $uid = $user ? (int)$user['id'] : null;
+        security_log('login_failure', $email, $uid, $user ? 'wrong password' : 'unknown email');
+        if ($left <= 0) {
+            security_log('login_locked', $email, $uid, 'lockout started after ' . MAX_ATTEMPTS . ' failed attempts');
+        }
 
         if ($left <= 0) {
             $error = 'Too many failed attempts. Please try again in ' . (LOCKOUT_SECONDS / 60) . ' minutes.';
@@ -109,4 +119,4 @@ require 'includes/header.php';
     <p>New here? <a href="register.php">Create an account</a></p>
 </form>
 
-<?php require 'includes/footer.php'; ?>
+<?php require 'includes/footer.php'; ?>

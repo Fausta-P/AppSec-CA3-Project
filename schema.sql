@@ -85,3 +85,40 @@ CREATE TABLE login_attempts (
     attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_email_ip_time (email, ip, attempted_at)
 );
+-- SS-07: security audit log (append-only).
+-- Unlike login_attempts above (a throttle counter that is deleted on success and
+-- after lockout), rows here are never deleted by the application.
+--  * user_id has NO foreign key on purpose: deleting a user must not delete their history.
+--  * The triggers refuse UPDATE and DELETE, so even a bug or SQL injection in the
+--    app cannot erase or edit entries. (TRUNCATE/DROP need higher privileges: see note below.)
+CREATE TABLE security_log (
+    id         BIGINT AUTO_INCREMENT PRIMARY KEY,
+    event_type VARCHAR(30)  NOT NULL,   -- login_success, login_failure, login_locked, logout, session_timeout
+    user_id    INT          NULL,       -- NULL when the email matched no account
+    email      VARCHAR(150) NULL,       -- email as typed (lower-cased)
+    ip         VARCHAR(45)  NOT NULL,
+    user_agent VARCHAR(255) NULL,
+    details    VARCHAR(255) NULL,
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_event_time (event_type, created_at),
+    INDEX idx_ip_time    (ip, created_at),
+    INDEX idx_email_time (email, created_at)
+);
+
+DELIMITER $$
+CREATE TRIGGER security_log_no_update BEFORE UPDATE ON security_log
+FOR EACH ROW
+BEGIN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'security_log is append-only';
+END$$
+CREATE TRIGGER security_log_no_delete BEFORE DELETE ON security_log
+FOR EACH ROW
+BEGIN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'security_log is append-only';
+END$$
+DELIMITER ;
+
+-- Production note: do not run the app as MySQL "root". Create a dedicated user and give it
+-- only what it needs on this table, so it also cannot TRUNCATE or DROP the log:
+--   GRANT SELECT, INSERT ON shoes4you.security_log TO 'shoes_app'@'localhost';
+--   (plus normal SELECT/INSERT/UPDATE/DELETE on the other tables)
