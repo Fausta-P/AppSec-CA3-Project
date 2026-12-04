@@ -77,3 +77,11 @@ INSERT INTO products (name, brand, description, size, price, stock) VALUES
 ('City Loafer',       'Oxford & Co', 'Brown suede slip-on loafer for smart casual wear.', 'UK 7',  65.00, 8),
 ('Canvas Low',        'Strand',   'Everyday canvas low-top in navy.',                     'UK 6',  34.99, 30),
 ('Chelsea Boot',      'Oxford & Co', 'Black leather Chelsea boot with elastic sides.',    'UK 9',  95.00, 5);
+
+CREATE TABLE login_attempts (
+    id           INT AUTO_INCREMENT PRIMARY KEY,
+    email        VARCHAR(150) NOT NULL,
+    ip           VARCHAR(45)  NOT NULL,
+    attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_email_ip_time (email, ip, attempted_at)
+);
