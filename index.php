@@ -2,7 +2,9 @@
 // Browse Products: lists shoes from the Product Table, with a basic search.
 require 'config.php';
 
-$search = trim($_GET['q'] ?? '');
+// SS-05 (AC-1): the search text is only ever sent as a bound value, never as
+// part of the SQL. It must be a plain string of at most 100 characters.
+$search = mb_substr(input_text($_GET, 'q'), 0, 100, 'UTF-8');
 
 if ($search !== '') {
     $stmt = $pdo->prepare(
@@ -10,7 +12,7 @@ if ($search !== '') {
          WHERE name LIKE ? OR brand LIKE ? OR description LIKE ?
          ORDER BY name'
     );
-    $like = '%' . $search . '%';
+    $like = '%' . like_escape($search) . '%';   // % and _ in the search are literal
     $stmt->execute([$like, $like, $like]);
 } else {
     $stmt = $pdo->query('SELECT * FROM products ORDER BY name');
@@ -24,7 +26,7 @@ require 'includes/header.php';
 <h1>Shop shoes</h1>
 
 <form class="search" method="get" action="index.php">
-    <input type="text" name="q" placeholder="Search by name, brand or description" value="<?= e($search) ?>">
+    <input type="text" name="q" placeholder="Search by name, brand or description" maxlength="100" value="<?= e($search) ?>">
     <button type="submit">Search</button>
     <?php if ($search !== ''): ?>
         <a href="index.php">Clear</a>

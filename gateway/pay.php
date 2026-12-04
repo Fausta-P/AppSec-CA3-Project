@@ -28,13 +28,14 @@ if (!$order || $order['status'] === 'paid') {
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $cardName = trim($_POST['card_name'] ?? '');
-    $cardNum  = preg_replace('/\D/', '', $_POST['card_number'] ?? '');
-    $expiry   = trim($_POST['expiry'] ?? '');
-    $cvv      = trim($_POST['cvv'] ?? '');
+    // SS-05: only plain strings are accepted (an array would crash trim/strlen)
+    $cardName = input_text($_POST, 'card_name');
+    $cardNum  = preg_replace('/\D/', '', input_text($_POST, 'card_number'));
+    $expiry   = input_text($_POST, 'expiry');
+    $cvv      = input_text($_POST, 'cvv');
 
     // Basic validation, like a real gateway would do
-    if ($cardName === '' || strlen($cardNum) !== 16) {
+    if ($cardName === '' || too_long($cardName, 100) || strlen($cardNum) !== 16) {
         $error = 'Enter the name on the card and a 16-digit card number.';
     } elseif (!preg_match('/^(0[1-9]|1[0-2])\/(\d{2})$/', $expiry, $m)
         || mktime(0, 0, 0, (int)$m[1] + 1, 1, 2000 + (int)$m[2]) <= time()) {

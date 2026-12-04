@@ -4,7 +4,11 @@
 require 'config.php';
 require_login();
 
-$ref = $_GET['ref'] ?? '';
+// SS-05: the reference must look exactly like one the gateway creates (TXN- + 12 hex)
+$ref = input_text($_GET, 'ref');
+if (!preg_match('/^TXN-[0-9A-F]{12}$/', $ref)) {
+    $ref = '';   // matches no payment, so the user is sent back below
+}
 
 $stmt = $pdo->prepare(
     'SELECT p.*, o.user_id, o.status AS order_status, o.total

@@ -7,15 +7,16 @@ $name = '';
 $email = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $name     = trim($_POST['name'] ?? '');
-    $email    = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
-    $confirm  = $_POST['confirm'] ?? '';
+    // SS-05: only plain strings are accepted, and lengths match the users table
+    $name     = input_text($_POST, 'name');
+    $email    = input_text($_POST, 'email');
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+    $confirm  = is_string($_POST['confirm'] ?? null) ? $_POST['confirm'] : '';
 
-    if ($name === '') {
-        $errors[] = 'Please enter your name.';
+    if ($name === '' || too_long($name, 100)) {
+        $errors[] = 'Please enter your name (up to 100 characters).';
     }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if (too_long($email, 150) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $errors[] = 'Please enter a valid email address.';
     }
     if (strlen($password) < 6) {
@@ -61,8 +62,8 @@ require 'includes/header.php';
 <?php endforeach; ?>
 
 <form class="box" method="post">
-    <label>Name <input type="text" name="name" value="<?= e($name) ?>" required></label>
-    <label>Email <input type="email" name="email" value="<?= e($email) ?>" required></label>
+    <label>Name <input type="text" name="name" maxlength="100" value="<?= e($name) ?>" required></label>
+    <label>Email <input type="email" name="email" maxlength="150" value="<?= e($email) ?>" required></label>
     <label>Password <input type="password" name="password" required minlength="6"></label>
     <label>Confirm password <input type="password" name="confirm" required></label>
     <button type="submit">Register</button>

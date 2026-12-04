@@ -59,6 +59,39 @@ function money($amount)
     return '£' . number_format((float)$amount, 2);
 }
 
+// ---- SS-05: input handling helpers (injection prevention, ASVS 1.2.4) ----
+// Rule used everywhere: user input is NEVER joined into SQL text. Every query
+// uses a PDO prepared statement with ? placeholders, and ATTR_EMULATE_PREPARES
+// is false, so MySQL receives the SQL and the values separately and a value
+// can never change the query. The helpers below add input validation on top.
+
+// Read one text field from $_GET or $_POST.
+// Returns '' if the field is missing or is not a plain string (e.g. ?q[]=x),
+// removes invisible control characters (newlines and tabs are kept) and
+// rejects text that is not valid UTF-8, then trims spaces.
+function input_text(array $source, $key)
+{
+    $value = $source[$key] ?? '';
+    if (!is_string($value)) {
+        return '';
+    }
+    $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value);
+    return $value === null ? '' : trim($value);   // null = invalid UTF-8
+}
+
+// True if the text is longer than the database column allows
+function too_long($value, $max)
+{
+    return mb_strlen($value, 'UTF-8') > $max;
+}
+
+// Escape the LIKE wildcards % and _ (and the escape character \) so a search
+// for "%" or "_" matches those characters literally instead of everything.
+function like_escape($value)
+{
+    return addcslashes($value, '\\%_');
+}
+
 function current_user()
 {
     return $_SESSION['user'] ?? null;

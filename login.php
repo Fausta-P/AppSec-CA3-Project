@@ -14,9 +14,24 @@ $error = '';
 $email = '';
 $ip    = $_SERVER['REMOTE_ADDR'] ?? '';
 
+// SS-05 (AC-2): validate the login fields before they reach the database.
+// The email must be a plain string, a valid email address and fit the column
+// (150 chars), so SQL such as  admin'--  or  ' OR '1'='1  is rejected here.
+// Even if it got through, the queries below are prepared statements: the
+// email is only compared as a value and the password is only checked with
+// password_verify(), so SQL in either field can never bypass the login.
+$formOk = true;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email    = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
+    $email    = input_text($_POST, 'email');
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+
+    if ($password === '' || too_long($email, 150) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error  = 'Wrong email or password.';
+        $formOk = false;
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $formOk) {
     $key      = strtolower($email);
 
     // How many recent failures for this email + IP, and when was the last one?
@@ -88,10 +103,10 @@ require 'includes/header.php';
 <?php endif; ?>
 
 <form class="box" method="post">
-    <label>Email <input type="email" name="email" value="<?= e($email) ?>" required></label>
+    <label>Email <input type="email" name="email" maxlength="150" value="<?= e($email) ?>" required></label>
     <label>Password <input type="password" name="password" required></label>
     <button type="submit">Log in</button>
     <p>New here? <a href="register.php">Create an account</a></p>
 </form>
 
-<?php require 'includes/footer.php'; ?>
+<?php require 'includes/footer.php'; ?>
