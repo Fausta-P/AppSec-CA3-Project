@@ -23,18 +23,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Save the order and its items together
+    // SS-06 (AC-2): if any query fails, undo the whole order (no half-saved
+    // order) and let the error handler show the generic error page.
     $pdo->beginTransaction();
-    $stmt = $pdo->prepare('INSERT INTO orders (user_id, total, status) VALUES (?, ?, ?)');
-    $stmt->execute([current_user()['id'], $total, 'pending']);
-    $orderId = (int)$pdo->lastInsertId();
+    try {
+        $stmt = $pdo->prepare('INSERT INTO orders (user_id, total, status) VALUES (?, ?, ?)');
+        $stmt->execute([current_user()['id'], $total, 'pending']);
+        $orderId = (int)$pdo->lastInsertId();
 
-    $stmt = $pdo->prepare(
-        'INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price) VALUES (?, ?, ?, ?, ?)'
-    );
-    foreach ($items as $item) {
-        $stmt->execute([$orderId, $item['id'], $item['name'], $item['quantity'], $item['price']]);
+        $stmt = $pdo->prepare(
+            'INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price) VALUES (?, ?, ?, ?, ?)'
+        );
+        foreach ($items as $item) {
+            $stmt->execute([$orderId, $item['id'], $item['name'], $item['quantity'], $item['price']]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;   // logged by handle_exception(), user sees a generic message
     }
-    $pdo->commit();
 
     // Payment Request: hand the order over to the payment gateway
     header('Location: gateway/pay.php?order_id=' . $orderId);

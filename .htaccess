@@ -1,0 +1,30 @@
+# SS-06: secure error handling at web-server level (Apache / XAMPP)
+
+# Don't print PHP errors in the browser, even for errors that happen before
+# config.php runs (e.g. a syntax error). Only applies when PHP runs as an
+# Apache module, which is how XAMPP and WAMP run it.
+<IfModule php_module>
+    php_flag display_errors Off
+    php_flag display_startup_errors Off
+    php_flag log_errors On
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag display_errors Off
+    php_flag display_startup_errors Off
+    php_flag log_errors On
+</IfModule>
+
+# Apache's own error pages: generic text, no server name or version
+ServerSignature Off
+ErrorDocument 400 "Sorry, we could not process that request."
+ErrorDocument 403 "Sorry, you do not have permission to view this page."
+ErrorDocument 404 "Sorry, the page you are looking for could not be found."
+ErrorDocument 500 "Sorry, something went wrong on our side. Please try again later."
+
+# No folder listings
+Options -Indexes
+
+# Files that describe the system (database structure, notes, logs) are not web pages
+<FilesMatch "\.(sql|md|txt|log|patch|bak|ini)$">
+    Require all denied
+</FilesMatch>

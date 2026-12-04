@@ -2,6 +2,10 @@
 // Shoes4You - shared settings and helper functions.
 // Every page includes this file first.
 
+// SS-06: generic error handling. Loaded first so every error on every page
+// is logged on the server and the user only sees a generic message.
+require __DIR__ . '/includes/error_handler.php';
+
 // ---- Database settings (XAMPP/WAMP defaults: user "root", empty password) ----
 define('DB_HOST', 'localhost');
 define('DB_NAME', 'shoes4you');
@@ -44,7 +48,9 @@ try {
         ]
     );
 } catch (PDOException $e) {
-    die('Database connection failed. Check the settings in config.php and that you imported schema.sql.');
+    // SS-06 (AC-2): the real reason (wrong password, server down, unknown
+    // database...) is logged; the user only sees the generic error page.
+    handle_exception($e);
 }
 
 // Escape text before printing it into HTML (prevents XSS)

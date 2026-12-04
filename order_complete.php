@@ -28,18 +28,25 @@ $orderId = (int)$payment['order_id'];
 
 // Only do this once (refreshing the page should not take stock twice)
 if ($payment['order_status'] !== 'paid') {
+    // SS-06 (AC-2): all-or-nothing. If a query fails, nothing is changed
+    // (order stays unpaid, stock untouched) and the generic error page is shown.
     $pdo->beginTransaction();
-    $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?')->execute(['paid', $orderId]);
+    try {
+        $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?')->execute(['paid', $orderId]);
 
-    $items = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ?');
-    $items->execute([$orderId]);
-    $reduce = $pdo->prepare('UPDATE products SET stock = GREATEST(stock - ?, 0) WHERE id = ?');
-    foreach ($items->fetchAll() as $item) {
-        if ($item['product_id']) {
-            $reduce->execute([$item['quantity'], $item['product_id']]);
+        $items = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ?');
+        $items->execute([$orderId]);
+        $reduce = $pdo->prepare('UPDATE products SET stock = GREATEST(stock - ?, 0) WHERE id = ?');
+        foreach ($items->fetchAll() as $item) {
+            if ($item['product_id']) {
+                $reduce->execute([$item['quantity'], $item['product_id']]);
+            }
         }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;   // logged by handle_exception(), user sees a generic message
     }
-    $pdo->commit();
 
     $_SESSION['cart'] = [];
 }
